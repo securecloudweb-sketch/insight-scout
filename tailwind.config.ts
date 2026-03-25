@@ -57,6 +57,22 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        intent: {
+          critical: "hsl(var(--intent-critical))",
+          high: "hsl(var(--intent-high))",
+          medium: "hsl(var(--intent-medium))",
+          low: "hsl(var(--intent-low))",
+        },
+        platform: {
+          twitter: "hsl(var(--platform-twitter))",
+          reddit: "hsl(var(--platform-reddit))",
+          linkedin: "hsl(var(--platform-linkedin))",
+          github: "hsl(var(--platform-github))",
+          hackernews: "hsl(var(--platform-hackernews))",
+          producthunt: "hsl(var(--platform-producthunt))",
+          stackoverflow: "hsl(var(--platform-stackoverflow))",
+          youtube: "hsl(var(--platform-youtube))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -65,25 +81,22 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "pulse-glow": {
+          "0%, 100%": { opacity: "0.4" },
+          "50%": { opacity: "1" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
       },
     },
   },
