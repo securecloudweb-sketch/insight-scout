@@ -189,7 +189,12 @@ export default function Index() {
                 {filtered.length} signal{filtered.length !== 1 ? "s" : ""} found
               </p>
               {filtered.map((signal) => (
-                <SignalCard key={signal.id} signal={signal} onToggleStar={toggleStar} />
+                <SignalCard
+                  key={signal.id}
+                  signal={signal}
+                  onToggleStar={toggleStar}
+                  onClick={() => setSelectedSignal(signal)}
+                />
               ))}
               {filtered.length === 0 && (
                 <div className="rounded-lg border border-border bg-card p-12 text-center">
@@ -200,6 +205,14 @@ export default function Index() {
           )}
         </div>
       </div>
+
+      {selectedSignal && (
+        <SignalDetailModal
+          signal={selectedSignal}
+          open={!!selectedSignal}
+          onClose={() => setSelectedSignal(null)}
+        />
+      )}
     </DashboardLayout>
   );
 }
