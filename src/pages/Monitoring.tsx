@@ -1,71 +1,105 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Plus, Search, Trash2, Play, Pause } from "lucide-react";
+import { Plus, Trash2, Play, Pause, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import type { Tables } from "@/integrations/supabase/types";
 
-interface SavedQuery {
-  id: string;
-  name: string;
-  query: string;
-  platforms: string[];
-  active: boolean;
-  signalsFound: number;
-}
+type SavedQuery = Tables<"saved_queries">;
 
-const initialQueries: SavedQuery[] = [
+const defaultQueries = [
   {
-    id: "1",
     name: "CRM Alternatives",
     query: '"looking for CRM" OR "alternatives to Salesforce" OR "switching from HubSpot"',
-    platforms: ["twitter", "reddit", "linkedin"],
-    active: true,
-    signalsFound: 47,
+    platforms: ["twitter", "reddit", "linkedin"] as any[],
   },
   {
-    id: "2",
     name: "Project Management Pain",
     query: '"project management tool" AND ("outgrown" OR "too expensive" OR "need better")',
-    platforms: ["twitter", "reddit", "hackernews"],
-    active: true,
-    signalsFound: 31,
+    platforms: ["twitter", "reddit", "hackernews"] as any[],
   },
   {
-    id: "3",
     name: "Sales Automation",
     query: '"sales automation" OR "automate pipeline" OR "AI sales tool"',
-    platforms: ["linkedin", "twitter"],
-    active: false,
-    signalsFound: 18,
+    platforms: ["linkedin", "twitter"] as any[],
   },
 ];
 
 export default function Monitoring() {
-  const [queries, setQueries] = useState(initialQueries);
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [queries, setQueries] = useState<SavedQuery[]>([]);
+  const [loading, setLoading] = useState(true);
   const [newQuery, setNewQuery] = useState("");
   const [newName, setNewName] = useState("");
 
-  const toggleActive = (id: string) => {
-    setQueries((prev) =>
-      prev.map((q) => (q.id === id ? { ...q, active: !q.active } : q))
-    );
+  useEffect(() => {
+    async function fetchQueries() {
+      if (!user) return;
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("saved_queries")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Error fetching queries:", error);
+      } else if (data.length === 0) {
+        // Seed defaults
+        const rows = defaultQueries.map((q) => ({
+          user_id: user.id,
+          name: q.name,
+          query: q.query,
+          platforms: q.platforms,
+          active: true,
+          signals_found: Math.floor(Math.random() * 50),
+        }));
+        const { data: seeded } = await supabase.from("saved_queries").insert(rows).select();
+        if (seeded) setQueries(seeded);
+      } else {
+        setQueries(data);
+      }
+      setLoading(false);
+    }
+    fetchQueries();
+  }, [user]);
+
+  const toggleActive = async (id: string) => {
+    const q = queries.find((x) => x.id === id);
+    if (!q) return;
+    setQueries((prev) => prev.map((x) => (x.id === id ? { ...x, active: !x.active } : x)));
+    const { error } = await supabase.from("saved_queries").update({ active: !q.active }).eq("id", id);
+    if (error) {
+      toast({ title: "Error", description: "Failed to toggle query", variant: "destructive" });
+      setQueries((prev) => prev.map((x) => (x.id === id ? { ...x, active: q.active } : x)));
+    }
   };
 
-  const deleteQuery = (id: string) => {
+  const deleteQuery = async (id: string) => {
     setQueries((prev) => prev.filter((q) => q.id !== id));
+    const { error } = await supabase.from("saved_queries").delete().eq("id", id);
+    if (error) {
+      toast({ title: "Error", description: "Failed to delete query", variant: "destructive" });
+    }
   };
 
-  const addQuery = () => {
-    if (!newQuery.trim() || !newName.trim()) return;
-    setQueries((prev) => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        name: newName,
-        query: newQuery,
-        platforms: ["twitter", "reddit"],
-        active: true,
-        signalsFound: 0,
-      },
-    ]);
+  const addQuery = async () => {
+    if (!newQuery.trim() || !newName.trim() || !user) return;
+    const row = {
+      user_id: user.id,
+      name: newName,
+      query: newQuery,
+      platforms: ["twitter", "reddit"] as any[],
+      active: true,
+      signals_found: 0,
+    };
+    const { data, error } = await supabase.from("saved_queries").insert(row).select().single();
+    if (error) {
+      toast({ title: "Error", description: "Failed to add query", variant: "destructive" });
+      return;
+    }
+    setQueries((prev) => [data, ...prev]);
     setNewQuery("");
     setNewName("");
   };
@@ -107,46 +141,52 @@ export default function Monitoring() {
       </div>
 
       {/* Saved queries */}
-      <div className="space-y-3">
-        {queries.map((q) => (
-          <div
-            key={q.id}
-            className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
-          >
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`h-2 w-2 rounded-full ${q.active ? "bg-primary animate-pulse-glow" : "bg-muted-foreground"}`} />
-                <h3 className="text-sm font-medium text-foreground">{q.name}</h3>
-                <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-                  {q.signalsFound} signals
-                </span>
-              </div>
-              <p className="font-mono text-xs text-muted-foreground">{q.query}</p>
-              <div className="mt-1.5 flex gap-1">
-                {q.platforms.map((p) => (
-                  <span key={p} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
-                    {p}
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {queries.map((q) => (
+            <div
+              key={q.id}
+              className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
+            >
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`h-2 w-2 rounded-full ${q.active ? "bg-primary animate-pulse-glow" : "bg-muted-foreground"}`} />
+                  <h3 className="text-sm font-medium text-foreground">{q.name}</h3>
+                  <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+                    {q.signals_found ?? 0} signals
                   </span>
-                ))}
+                </div>
+                <p className="font-mono text-xs text-muted-foreground">{q.query}</p>
+                <div className="mt-1.5 flex gap-1">
+                  {(q.platforms ?? []).map((p) => (
+                    <span key={p} className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 ml-4">
+                <button
+                  onClick={() => toggleActive(q.id)}
+                  className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  {q.active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                </button>
+                <button
+                  onClick={() => deleteQuery(q.id)}
+                  className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 ml-4">
-              <button
-                onClick={() => toggleActive(q.id)}
-                className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {q.active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </button>
-              <button
-                onClick={() => deleteQuery(q.id)}
-                className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </DashboardLayout>
   );
 }

@@ -1,14 +1,83 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { useState } from "react";
-import { Save, Plus, X } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Save, Plus, X, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+
+const defaults = {
+  industries: ["B2B SaaS", "FinTech", "HealthTech"],
+  company_sizes: ["10-50", "50-200", "200-1000"],
+  job_titles: ["CTO", "VP Engineering", "VP Sales", "Head of Product"],
+  regions: ["North America", "Europe", "APAC"],
+  pain_vocabulary: ["too expensive", "switching from", "looking for alternative", "need better"],
+};
 
 export default function IcpConfig() {
-  const [industries, setIndustries] = useState(["B2B SaaS", "FinTech", "HealthTech"]);
-  const [companySizes, setCompanySizes] = useState(["10-50", "50-200", "200-1000"]);
-  const [jobTitles, setJobTitles] = useState(["CTO", "VP Engineering", "VP Sales", "Head of Product"]);
-  const [regions, setRegions] = useState(["North America", "Europe", "APAC"]);
-  const [painVocab, setPainVocab] = useState(["too expensive", "switching from", "looking for alternative", "need better"]);
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [configId, setConfigId] = useState<string | null>(null);
+
+  const [industries, setIndustries] = useState(defaults.industries);
+  const [companySizes, setCompanySizes] = useState(defaults.company_sizes);
+  const [jobTitles, setJobTitles] = useState(defaults.job_titles);
+  const [regions, setRegions] = useState(defaults.regions);
+  const [painVocab, setPainVocab] = useState(defaults.pain_vocabulary);
   const [newItem, setNewItem] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    async function fetchIcp() {
+      if (!user) return;
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("icp_config")
+        .select("*")
+        .limit(1)
+        .maybeSingle();
+
+      if (data) {
+        setConfigId(data.id);
+        setIndustries(data.industries ?? defaults.industries);
+        setCompanySizes(data.company_sizes ?? defaults.company_sizes);
+        setJobTitles(data.job_titles ?? defaults.job_titles);
+        setRegions(data.regions ?? defaults.regions);
+        setPainVocab(data.pain_vocabulary ?? defaults.pain_vocabulary);
+      }
+      setLoading(false);
+    }
+    fetchIcp();
+  }, [user]);
+
+  const saveProfile = async () => {
+    if (!user) return;
+    setSaving(true);
+    const payload = {
+      user_id: user.id,
+      industries,
+      company_sizes: companySizes,
+      job_titles: jobTitles,
+      regions,
+      pain_vocabulary: painVocab,
+    };
+
+    let error;
+    if (configId) {
+      ({ error } = await supabase.from("icp_config").update(payload).eq("id", configId));
+    } else {
+      const { data, error: insertError } = await supabase.from("icp_config").insert(payload).select().single();
+      error = insertError;
+      if (data) setConfigId(data.id);
+    }
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to save ICP profile", variant: "destructive" });
+    } else {
+      toast({ title: "Saved", description: "ICP profile updated successfully" });
+    }
+    setSaving(false);
+  };
 
   const addItem = (key: string, setter: React.Dispatch<React.SetStateAction<string[]>>, items: string[]) => {
     const val = newItem[key]?.trim();
@@ -59,6 +128,16 @@ export default function IcpConfig() {
     </div>
   );
 
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="mb-6 flex items-center justify-between">
@@ -66,8 +145,13 @@ export default function IcpConfig() {
           <h1 className="text-2xl font-bold text-foreground">ICP Configuration</h1>
           <p className="text-sm text-muted-foreground">Define your Ideal Customer Profile for AI matching</p>
         </div>
-        <button className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
-          <Save className="h-4 w-4" /> Save Profile
+        <button
+          onClick={saveProfile}
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save Profile
         </button>
       </div>
 
