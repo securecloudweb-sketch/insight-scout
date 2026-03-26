@@ -55,6 +55,7 @@ export default function Index() {
   const { toast } = useToast();
   const [signals, setSignals] = useState<Signal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedSignal, setSelectedSignal] = useState<Signal | null>(null);
   const [filters, setFilters] = useState<{
     platforms: Platform[];
     minScore: number;
