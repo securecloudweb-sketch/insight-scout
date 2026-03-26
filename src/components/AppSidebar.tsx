@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Radio,
   BarChart3,
@@ -9,8 +8,10 @@ import {
   Bell,
   Users,
   Target,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navItems = [
   { to: "/", icon: Radio, label: "Signal Feed" },
@@ -24,6 +25,13 @@ const navItems = [
 
 export function AppSidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { signOut, user } = useAuth();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/auth");
+  };
 
   return (
     <aside className="fixed left-0 top-0 z-40 flex h-screen w-16 flex-col items-center border-r border-border bg-sidebar py-4 lg:w-56">
@@ -59,9 +67,21 @@ export function AppSidebar() {
         })}
       </nav>
 
-      {/* Status */}
-      <div className="px-4 pb-2">
-        <div className="flex items-center gap-2">
+      {/* User + Logout */}
+      <div className="w-full space-y-2 px-2 pb-2">
+        {user && (
+          <div className="hidden lg:block truncate px-3 text-xs text-muted-foreground">
+            {user.email}
+          </div>
+        )}
+        <button
+          onClick={handleSignOut}
+          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive"
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span className="hidden lg:block">Sign Out</span>
+        </button>
+        <div className="flex items-center gap-2 px-3">
           <span className="h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
           <span className="hidden text-xs text-muted-foreground lg:block">Live</span>
         </div>
