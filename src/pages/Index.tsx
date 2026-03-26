@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { StatsBar } from "@/components/StatsBar";
 import { SignalCard } from "@/components/SignalCard";
+import { SignalDetailModal } from "@/components/SignalDetailModal";
 import { FilterBar } from "@/components/FilterBar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -54,6 +55,7 @@ export default function Index() {
   const { toast } = useToast();
   const [signals, setSignals] = useState<Signal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedSignal, setSelectedSignal] = useState<Signal | null>(null);
   const [filters, setFilters] = useState<{
     platforms: Platform[];
     minScore: number;
@@ -187,7 +189,12 @@ export default function Index() {
                 {filtered.length} signal{filtered.length !== 1 ? "s" : ""} found
               </p>
               {filtered.map((signal) => (
-                <SignalCard key={signal.id} signal={signal} onToggleStar={toggleStar} />
+                <SignalCard
+                  key={signal.id}
+                  signal={signal}
+                  onToggleStar={toggleStar}
+                  onClick={() => setSelectedSignal(signal)}
+                />
               ))}
               {filtered.length === 0 && (
                 <div className="rounded-lg border border-border bg-card p-12 text-center">
@@ -198,6 +205,14 @@ export default function Index() {
           )}
         </div>
       </div>
+
+      {selectedSignal && (
+        <SignalDetailModal
+          signal={selectedSignal}
+          open={!!selectedSignal}
+          onClose={() => setSelectedSignal(null)}
+        />
+      )}
     </DashboardLayout>
   );
 }

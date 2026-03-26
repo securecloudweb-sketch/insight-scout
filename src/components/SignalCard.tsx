@@ -17,14 +17,19 @@ function timeAgo(ts: string) {
 export function SignalCard({
   signal,
   onToggleStar,
+  onClick,
 }: {
   signal: Signal;
   onToggleStar?: (id: string) => void;
+  onClick?: () => void;
 }) {
   const { analysis } = signal;
 
   return (
-    <article className="group relative rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-accent/30">
+    <article
+      className="group relative cursor-pointer rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-accent/30"
+      onClick={onClick}
+    >
       {/* Header */}
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -39,7 +44,7 @@ export function SignalCard({
         <div className="flex items-center gap-2">
           <IntentBadge score={analysis.intentScore} />
           <button
-            onClick={() => onToggleStar?.(signal.id)}
+            onClick={(e) => { e.stopPropagation(); onToggleStar?.(signal.id); }}
             className="text-muted-foreground transition-colors hover:text-intent-medium"
           >
             <Star className={cn("h-4 w-4", signal.starred && "fill-intent-medium text-intent-medium")} />
@@ -104,6 +109,7 @@ export function SignalCard({
           href={signal.url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
           className="flex items-center gap-1 text-xs transition-colors hover:text-primary"
         >
           View <ExternalLink className="h-3 w-3" />
