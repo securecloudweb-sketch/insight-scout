@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { StatsBar } from "@/components/StatsBar";
 import { SignalCard } from "@/components/SignalCard";
+import { SignalDetailModal } from "@/components/SignalDetailModal";
 import { FilterBar } from "@/components/FilterBar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
