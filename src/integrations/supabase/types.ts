@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_rules: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          intent_types: Database["public"]["Enums"]["intent_type"][] | null
+          min_intent_score: number
+          name: string
+          notify_browser: boolean
+          notify_email: boolean
+          platforms: Database["public"]["Enums"]["platform_type"][] | null
+          updated_at: string
+          urgencies: Database["public"]["Enums"]["urgency_level"][] | null
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          intent_types?: Database["public"]["Enums"]["intent_type"][] | null
+          min_intent_score?: number
+          name?: string
+          notify_browser?: boolean
+          notify_email?: boolean
+          platforms?: Database["public"]["Enums"]["platform_type"][] | null
+          updated_at?: string
+          urgencies?: Database["public"]["Enums"]["urgency_level"][] | null
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          intent_types?: Database["public"]["Enums"]["intent_type"][] | null
+          min_intent_score?: number
+          name?: string
+          notify_browser?: boolean
+          notify_email?: boolean
+          platforms?: Database["public"]["Enums"]["platform_type"][] | null
+          updated_at?: string
+          urgencies?: Database["public"]["Enums"]["urgency_level"][] | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       icp_config: {
         Row: {
           company_sizes: string[] | null
