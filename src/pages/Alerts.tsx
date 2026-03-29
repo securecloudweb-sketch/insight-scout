@@ -97,7 +97,7 @@ export default function Alerts() {
 
     const { error } = await supabase
       .from("alert_rules")
-      .update(updates)
+      .update(updates as any)
       .eq("id", id);
 
     if (error) {
