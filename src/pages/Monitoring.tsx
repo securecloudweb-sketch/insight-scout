@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Plus, Trash2, Play, Pause, Loader2 } from "lucide-react";
+import { Plus, Trash2, Play, Pause, Loader2, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 import type { Tables } from "@/integrations/supabase/types";
 
 type SavedQuery = Tables<"saved_queries">;
@@ -104,6 +105,28 @@ export default function Monitoring() {
     setNewName("");
   };
 
+  const [ingesting, setIngesting] = useState(false);
+  const [subredditInput, setSubredditInput] = useState("SaaS, startups, sales");
+
+  const runRedditIngestion = async () => {
+    if (!user) return;
+    setIngesting(true);
+    try {
+      const subs = subredditInput.split(",").map((s) => s.trim()).filter(Boolean);
+      const { data, error } = await supabase.functions.invoke("ingest-reddit", {
+        body: { subreddits: subs, limit: 10 },
+      });
+      if (error) throw error;
+      toast({
+        title: "Reddit Ingestion Complete",
+        description: `Ingested ${data.ingested} new signals, skipped ${data.skipped} duplicates.${data.errors ? ` Errors: ${data.errors.length}` : ""}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Ingestion Error", description: e.message, variant: "destructive" });
+    }
+    setIngesting(false);
+  };
+
   return (
     <DashboardLayout>
       <div className="mb-6">
@@ -111,6 +134,30 @@ export default function Monitoring() {
         <p className="text-sm text-muted-foreground">
           Configure search queries and platform monitoring
         </p>
+      </div>
+
+      {/* Reddit Ingestion */}
+      <div className="mb-6 rounded-lg border border-primary/30 bg-card p-5">
+        <h2 className="mb-3 text-sm font-medium text-foreground flex items-center gap-2">
+          <Download className="h-4 w-4 text-primary" />
+          Reddit Ingestion
+        </h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          Fetch posts from subreddits, classify intent with AI, and store as signals.
+        </p>
+        <div className="flex gap-3">
+          <input
+            type="text"
+            placeholder="Subreddits (comma-separated)"
+            value={subredditInput}
+            onChange={(e) => setSubredditInput(e.target.value)}
+            className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <Button onClick={runRedditIngestion} disabled={ingesting} size="sm">
+            {ingesting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+            {ingesting ? "Ingesting…" : "Ingest"}
+          </Button>
+        </div>
       </div>
 
       {/* Add new query */}
