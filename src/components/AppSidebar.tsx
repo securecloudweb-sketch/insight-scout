@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 
 const navItems = [
-  { to: "/", icon: Radio, label: "Signal Feed" },
+  { to: "/app", icon: Radio, label: "Signal Feed" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
   { to: "/monitoring", icon: Search, label: "Monitoring" },
   { to: "/alerts", icon: Bell, label: "Alerts" },
