@@ -7,7 +7,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { mockSignals, type Platform, type UrgencyLevel, type Signal } from "@/lib/mock-data";
+import { type Platform, type UrgencyLevel, type Signal } from "@/lib/mock-data";
 import { Loader2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -73,61 +73,10 @@ export default function Index() {
 
       if (error) {
         console.error("Error fetching signals:", error);
-        // Fallback to mock data if no signals in DB
-        setSignals(mockSignals);
-      } else if (data.length === 0) {
-        // Seed mock data into DB for first-time users
-        await seedMockData();
       } else {
         setSignals(data.map(dbSignalToSignal));
       }
       setLoading(false);
-    }
-
-    async function seedMockData() {
-      const rows = mockSignals.map((s) => ({
-        user_id: user!.id,
-        platform: s.platform as any,
-        author_username: s.author.username,
-        author_avatar: s.author.avatar ?? null,
-        author_bio: s.author.bio ?? null,
-        author_followers: s.author.followers,
-        content: s.content,
-        url: s.url,
-        timestamp: s.timestamp,
-        engagement_likes: s.engagement.likes,
-        engagement_comments: s.engagement.comments,
-        engagement_shares: s.engagement.shares,
-        intent_score: s.analysis.intentScore,
-        intent_type: s.analysis.intentType.toLowerCase().replace(/ /g, "_").replace("-", "_") as any,
-        urgency: s.analysis.urgency.toLowerCase() as any,
-        buying_stage: s.analysis.buyingStage.toLowerCase() as any,
-        pain_points: s.analysis.painPoints,
-        timeline_indicators: s.analysis.timelineIndicators,
-        budget_signals: s.analysis.budgetSignals ?? null,
-        company_context: s.analysis.companyContext ?? null,
-        icp_match_score: s.analysis.icpMatchScore,
-        key_quotes: s.analysis.keyQuotes,
-        recommended_action: s.analysis.recommendedAction,
-        engagement_angle: s.analysis.engagementAngle,
-        sentiment: s.analysis.sentiment.toLowerCase(),
-        starred: s.starred,
-        archived: s.archived,
-      }));
-
-      const { error } = await supabase.from("signals").insert(rows);
-      if (error) {
-        console.error("Error seeding signals:", error);
-        setSignals(mockSignals);
-        return;
-      }
-
-      // Re-fetch after seeding
-      const { data } = await supabase
-        .from("signals")
-        .select("*")
-        .order("intent_score", { ascending: false });
-      if (data) setSignals(data.map(dbSignalToSignal));
     }
 
     fetchSignals();

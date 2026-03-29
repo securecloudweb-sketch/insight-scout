@@ -95,6 +95,36 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_connections: {
+        Row: {
+          connected: boolean
+          created_at: string
+          handle: string | null
+          id: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connected?: boolean
+          created_at?: string
+          handle?: string | null
+          id?: string
+          platform: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connected?: boolean
+          created_at?: string
+          handle?: string | null
+          id?: string
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       saved_queries: {
         Row: {
           active: boolean | null
@@ -232,6 +262,36 @@ export type Database = {
           updated_at?: string
           urgency?: Database["public"]["Enums"]["urgency_level"] | null
           url?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          role?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          role?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
