@@ -7,7 +7,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { mockSignals, type Platform, type UrgencyLevel, type Signal } from "@/lib/mock-data";
+import { type Platform, type UrgencyLevel, type Signal } from "@/lib/mock-data";
 import { Loader2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
