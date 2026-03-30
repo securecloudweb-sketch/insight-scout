@@ -7,8 +7,6 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const REDDIT_BASE = "https://www.reddit.com";
-
 interface RedditPost {
   id: string;
   title: string;
@@ -19,6 +17,39 @@ interface RedditPost {
   num_comments: number;
   permalink: string;
   created_utc: number;
+}
+
+async function fetchRedditPosts(subreddit: string, limit: number): Promise<RedditPost[]> {
+  // Use old.reddit.com which is more lenient with server-side requests
+  const urls = [
+    `https://old.reddit.com/r/${encodeURIComponent(subreddit)}/hot.json?limit=${Math.min(limit, 25)}`,
+    `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/hot.json?limit=${Math.min(limit, 25)}`,
+  ];
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; IntentRadar/1.0; +https://intentradar.app)",
+          "Accept": "application/json",
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        return (data?.data?.children ?? [])
+          .map((c: any) => c.data)
+          .filter((p: RedditPost) => p.selftext && p.selftext.length > 30 && !p.selftext.startsWith("[removed]"));
+      }
+
+      console.log(`Reddit fetch from ${url} returned ${res.status}, trying next...`);
+      await res.text(); // consume body
+    } catch (e) {
+      console.log(`Reddit fetch from ${url} failed:`, e);
+    }
+  }
+
+  return [];
 }
 
 serve(async (req) => {
@@ -65,23 +96,12 @@ serve(async (req) => {
 
     for (const sub of subreddits.slice(0, 5)) {
       try {
-        // Fetch posts from Reddit's public JSON API
-        const redditRes = await fetch(
-          `${REDDIT_BASE}/r/${encodeURIComponent(sub)}/hot.json?limit=${Math.min(limit, 25)}`,
-          { headers: { "User-Agent": "IntentRadar/1.0" } }
-        );
+        const posts = await fetchRedditPosts(sub, limit);
 
-        if (!redditRes.ok) {
-          errors.push(`r/${sub}: HTTP ${redditRes.status}`);
+        if (posts.length === 0) {
+          errors.push(`r/${sub}: No posts found (subreddit may not exist or Reddit blocked the request)`);
           continue;
         }
-
-        const redditData = await redditRes.json();
-        const posts: RedditPost[] = (redditData?.data?.children ?? [])
-          .map((c: any) => c.data)
-          .filter((p: RedditPost) => p.selftext && p.selftext.length > 30 && !p.selftext.startsWith("[removed]"));
-
-        if (posts.length === 0) continue;
 
         // Deduplicate: check which URLs already exist
         const urls = posts.map((p) => `https://reddit.com${p.permalink}`);
@@ -119,10 +139,16 @@ serve(async (req) => {
             if (classifyRes.ok) {
               const classifyData = await classifyRes.json();
               analysis = classifyData.analysis;
+            } else {
+              const errText = await classifyRes.text();
+              console.error(`Classification failed for post ${post.id}: ${classifyRes.status} ${errText}`);
             }
           } catch (e) {
             console.error("Classification failed for post:", post.id, e);
           }
+
+          // Add a small delay between AI calls to avoid rate limiting
+          await new Promise((r) => setTimeout(r, 500));
 
           const row = {
             user_id: user.id,
