@@ -1,1 +1,10 @@
 project_id = "iyvdqiaavlvxlwgsygdo"
+
+[functions.ingest-reddit]
+verify_jwt = false
+
+[functions.classify-intent]
+verify_jwt = false
+
+[functions.check-alerts]
+verify_jwt = false
