@@ -119,7 +119,7 @@ serve(async (req) => {
         const { data: existing } = await supabaseAdmin
           .from("signals")
           .select("url")
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .in("url", urls);
 
         const existingUrls = new Set((existing ?? []).map((r: any) => r.url));
@@ -162,7 +162,7 @@ serve(async (req) => {
           await new Promise((r) => setTimeout(r, 500));
 
           const row = {
-            user_id: user.id,
+            user_id: userId,
             platform: "reddit" as const,
             author_username: `u/${post.author}`,
             content: content.slice(0, 5000),
