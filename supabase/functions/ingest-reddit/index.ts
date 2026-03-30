@@ -66,20 +66,31 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    // Get auth user from JWT
+    // Get auth user from JWT using getClaims
     const authHeader = req.headers.get("authorization");
-    const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const supabaseUser = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: authHeader ?? "" } },
-    });
-
-    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
-    if (userError || !user) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const supabaseAuth = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabaseAuth.auth.getClaims(token);
+    if (claimsError || !claimsData?.claims) {
+      console.error("Auth error:", claimsError);
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const userId = claimsData.claims.sub as string;
 
     const { subreddits, limit = 10 } = await req.json();
 
@@ -108,7 +119,7 @@ serve(async (req) => {
         const { data: existing } = await supabaseAdmin
           .from("signals")
           .select("url")
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .in("url", urls);
 
         const existingUrls = new Set((existing ?? []).map((r: any) => r.url));
@@ -151,7 +162,7 @@ serve(async (req) => {
           await new Promise((r) => setTimeout(r, 500));
 
           const row = {
-            user_id: user.id,
+            user_id: userId,
             platform: "reddit" as const,
             author_username: `u/${post.author}`,
             content: content.slice(0, 5000),
