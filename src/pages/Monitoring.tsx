@@ -107,6 +107,8 @@ export default function Monitoring() {
 
   const [ingesting, setIngesting] = useState(false);
   const [subredditInput, setSubredditInput] = useState("SaaS, startups, sales");
+  const [hnIngesting, setHnIngesting] = useState(false);
+  const [hnQuery, setHnQuery] = useState("");
 
   const runRedditIngestion = async () => {
     if (!user) return;
@@ -125,6 +127,29 @@ export default function Monitoring() {
       toast({ title: "Ingestion Error", description: e.message, variant: "destructive" });
     }
     setIngesting(false);
+  };
+
+  const runHNIngestion = async () => {
+    if (!user) return;
+    setHnIngesting(true);
+    try {
+      const body: any = { limit: 15 };
+      if (hnQuery.trim()) {
+        body.mode = "search";
+        body.query = hnQuery.trim();
+      } else {
+        body.mode = "top";
+      }
+      const { data, error } = await supabase.functions.invoke("ingest-hackernews", { body });
+      if (error) throw error;
+      toast({
+        title: "Hacker News Ingestion Complete",
+        description: `Ingested ${data.ingested} new signals, skipped ${data.skipped} duplicates.${data.errors ? ` Errors: ${data.errors.length}` : ""}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Ingestion Error", description: e.message, variant: "destructive" });
+    }
+    setHnIngesting(false);
   };
 
   return (
@@ -160,7 +185,29 @@ export default function Monitoring() {
         </div>
       </div>
 
-      {/* Add new query */}
+      {/* Hacker News Ingestion */}
+      <div className="mb-6 rounded-lg border border-orange-500/30 bg-card p-5">
+        <h2 className="mb-3 text-sm font-medium text-foreground flex items-center gap-2">
+          <Download className="h-4 w-4 text-orange-500" />
+          Hacker News Ingestion
+        </h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          Fetch top stories or search HN for intent signals. Uses the free HN Algolia API.
+        </p>
+        <div className="flex gap-3">
+          <input
+            type="text"
+            placeholder="Search query (optional — leave empty for top stories)"
+            value={hnQuery}
+            onChange={(e) => setHnQuery(e.target.value)}
+            className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <Button onClick={runHNIngestion} disabled={hnIngesting} size="sm">
+            {hnIngesting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+            {hnIngesting ? "Ingesting…" : "Ingest HN"}
+          </Button>
+        </div>
+      </div>
       <div className="mb-6 rounded-lg border border-border bg-card p-5">
         <h2 className="mb-3 text-sm font-medium text-foreground">New Search Query</h2>
         <div className="space-y-3">

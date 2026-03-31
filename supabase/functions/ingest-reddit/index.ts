@@ -17,37 +17,119 @@ interface RedditPost {
   created_utc: number;
 }
 
-async function fetchSubreddit(subreddit: string, limit: number): Promise<RedditPost[]> {
-  const url = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/hot.json?limit=${limit}&raw_json=1`;
-  console.log(`Fetching ${url}`);
+function parseRedditPostsFromMarkdown(markdown: string): RedditPost[] {
+  const posts: RedditPost[] = [];
+  // Split by horizontal rules or post patterns
+  const lines = markdown.split("\n");
+  
+  let currentTitle = "";
+  let currentAuthor = "unknown";
+  let currentScore = 0;
+  let currentComments = 0;
+  let currentPermalink = "";
+  let currentSelftext = "";
+  let inPost = false;
 
-  const response = await fetch(url, {
+  for (const line of lines) {
+    // Match post titles - usually markdown headers or links
+    const titleMatch = line.match(/\[([^\]]+)\]\((\/r\/[^\)]+)\)/);
+    if (titleMatch) {
+      // Save previous post
+      if (inPost && currentTitle.length > 5) {
+        posts.push({
+          title: currentTitle,
+          selftext: currentSelftext.trim(),
+          author: currentAuthor,
+          score: currentScore,
+          num_comments: currentComments,
+          permalink: currentPermalink.startsWith("http") ? currentPermalink : `https://reddit.com${currentPermalink}`,
+          created_utc: Math.floor(Date.now() / 1000),
+        });
+      }
+      currentTitle = titleMatch[1];
+      currentPermalink = titleMatch[2];
+      currentSelftext = "";
+      currentAuthor = "unknown";
+      currentScore = 0;
+      currentComments = 0;
+      inPost = true;
+      continue;
+    }
+
+    // Match author
+    const authorMatch = line.match(/(?:u\/|by\s+)(\w+)/i);
+    if (authorMatch && inPost) {
+      currentAuthor = authorMatch[1];
+    }
+
+    // Match score/upvotes
+    const scoreMatch = line.match(/(\d+)\s*(?:upvote|point|score)/i);
+    if (scoreMatch && inPost) {
+      currentScore = parseInt(scoreMatch[1], 10);
+    }
+
+    // Match comments count
+    const commentsMatch = line.match(/(\d+)\s*comment/i);
+    if (commentsMatch && inPost) {
+      currentComments = parseInt(commentsMatch[1], 10);
+    }
+
+    // Collect body text
+    if (inPost && !titleMatch && line.trim().length > 0) {
+      currentSelftext += line + "\n";
+    }
+  }
+
+  // Push last post
+  if (inPost && currentTitle.length > 5) {
+    posts.push({
+      title: currentTitle,
+      selftext: currentSelftext.trim(),
+      author: currentAuthor,
+      score: currentScore,
+      num_comments: currentComments,
+      permalink: currentPermalink.startsWith("http") ? currentPermalink : `https://reddit.com${currentPermalink}`,
+      created_utc: Math.floor(Date.now() / 1000),
+    });
+  }
+
+  return posts;
+}
+
+async function fetchSubredditViaFirecrawl(subreddit: string, apiKey: string): Promise<RedditPost[]> {
+  const url = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/hot`;
+  console.log(`Scraping ${url} via Firecrawl`);
+
+  const response = await fetch("https://api.firecrawl.dev/v1/scrape", {
+    method: "POST",
     headers: {
-      "User-Agent": "SignalScout/1.0 (intent monitoring bot)",
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
     },
+    body: JSON.stringify({
+      url,
+      formats: ["markdown"],
+      onlyMainContent: true,
+      waitFor: 3000,
+    }),
   });
 
   if (!response.ok) {
     const errText = await response.text();
-    console.error(`Reddit error for r/${subreddit}: ${response.status} ${errText.slice(0, 200)}`);
-    throw new Error(`Reddit returned ${response.status}`);
+    console.error(`Firecrawl error for r/${subreddit}: ${response.status} ${errText.slice(0, 300)}`);
+    throw new Error(`Firecrawl returned ${response.status}`);
   }
 
   const data = await response.json();
-  const children = data?.data?.children || [];
+  const markdown = data?.data?.markdown || data?.markdown || "";
 
-  return children
-    .filter((c: any) => c.kind === "t3" && c.data)
-    .map((c: any) => ({
-      title: c.data.title || "",
-      selftext: c.data.selftext || "",
-      author: c.data.author || "unknown",
-      score: c.data.score || 0,
-      num_comments: c.data.num_comments || 0,
-      permalink: `https://reddit.com${c.data.permalink}`,
-      created_utc: c.data.created_utc || 0,
-    }))
-    .filter((p: RedditPost) => p.title.length > 5);
+  if (!markdown) {
+    console.error("No markdown content returned from Firecrawl");
+    return [];
+  }
+
+  console.log(`Got ${markdown.length} chars of markdown for r/${subreddit}`);
+  return parseRedditPostsFromMarkdown(markdown);
 }
 
 serve(async (req) => {
@@ -58,10 +140,10 @@ serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
 
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
+    if (!FIRECRAWL_API_KEY) {
+      throw new Error("FIRECRAWL_API_KEY is not configured. Please connect Firecrawl in Settings.");
     }
 
     // Auth
@@ -78,17 +160,15 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await supabaseAuth.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims) {
-      console.error("Auth error:", claimsError);
+    const { data: { user }, error: userError } = await supabaseAuth.auth.getUser();
+    if (userError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const userId = claimsData.claims.sub as string;
+    const userId = user.id;
     const { subreddits, limit = 10 } = await req.json();
 
     if (!subreddits || !Array.isArray(subreddits) || subreddits.length === 0) {
@@ -104,24 +184,29 @@ serve(async (req) => {
 
     for (const sub of subreddits.slice(0, 5)) {
       try {
-        const posts = await fetchSubreddit(sub, limit);
+        const posts = await fetchSubredditViaFirecrawl(sub, FIRECRAWL_API_KEY);
 
         if (posts.length === 0) {
-          errors.push(`r/${sub}: No posts found`);
+          errors.push(`r/${sub}: No posts parsed from scraped content`);
           continue;
         }
 
-        console.log(`r/${sub}: Found ${posts.length} posts`);
+        console.log(`r/${sub}: Parsed ${posts.length} posts`);
 
-        // Deduplicate by URL
+        // Deduplicate by content similarity (first 100 chars of title)
         const { data: existing } = await supabaseAdmin
           .from("signals")
-          .select("url")
+          .select("content")
           .eq("user_id", userId)
           .eq("platform", "reddit");
 
-        const existingUrls = new Set((existing ?? []).map((r: any) => r.url));
-        const newPosts = posts.filter((p) => !existingUrls.has(p.permalink));
+        const existingContentPrefixes = new Set(
+          (existing ?? []).map((r: any) => r.content?.slice(0, 100))
+        );
+
+        const newPosts = posts
+          .slice(0, limit)
+          .filter((p) => !existingContentPrefixes.has(p.title.slice(0, 100)));
         totalSkipped += posts.length - newPosts.length;
 
         for (const post of newPosts) {
