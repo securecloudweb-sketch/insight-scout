@@ -107,6 +107,8 @@ export default function Monitoring() {
 
   const [ingesting, setIngesting] = useState(false);
   const [subredditInput, setSubredditInput] = useState("SaaS, startups, sales");
+  const [hnIngesting, setHnIngesting] = useState(false);
+  const [hnQuery, setHnQuery] = useState("");
 
   const runRedditIngestion = async () => {
     if (!user) return;
@@ -125,6 +127,29 @@ export default function Monitoring() {
       toast({ title: "Ingestion Error", description: e.message, variant: "destructive" });
     }
     setIngesting(false);
+  };
+
+  const runHNIngestion = async () => {
+    if (!user) return;
+    setHnIngesting(true);
+    try {
+      const body: any = { limit: 15 };
+      if (hnQuery.trim()) {
+        body.mode = "search";
+        body.query = hnQuery.trim();
+      } else {
+        body.mode = "top";
+      }
+      const { data, error } = await supabase.functions.invoke("ingest-hackernews", { body });
+      if (error) throw error;
+      toast({
+        title: "Hacker News Ingestion Complete",
+        description: `Ingested ${data.ingested} new signals, skipped ${data.skipped} duplicates.${data.errors ? ` Errors: ${data.errors.length}` : ""}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Ingestion Error", description: e.message, variant: "destructive" });
+    }
+    setHnIngesting(false);
   };
 
   return (
